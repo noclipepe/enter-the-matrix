@@ -94,6 +94,10 @@ input[type=range]::-moz-range-thumb{width:6px;height:16px;border:0;border-radius
   input[type=range]::-moz-range-thumb{width:10px;height:22px}
 }
 .top{display:contents}
+.cap{display:flex;align-items:center;gap:8px}
+#bRec .dot{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#ff3344;box-shadow:0 0 8px #ff3344;vertical-align:0}
+#bRec.rec .dot{border-radius:1px}
+#bSnap svg{width:14px;height:14px;margin-right:6px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #bFlip svg{width:13px;height:13px;margin-right:6px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
 @media (max-width:560px){
   #bar{gap:2px 12px;padding:5px 8px;font-size:10px;width:calc(100vw - 16px)}
@@ -109,6 +113,12 @@ input[type=range]::-moz-range-thumb{width:6px;height:16px;border:0;border-radius
   #bFlip{min-height:46px;padding:10px 16px;font-size:12px;border-color:var(--g);color:var(--gl);
     background:rgba(0,255,102,.12);box-shadow:0 0 12px rgba(0,255,102,.35);text-shadow:0 0 8px var(--g)}
   #bFlip svg{width:16px;height:16px}
+  .cap{display:flex;order:-1;width:100%;gap:10px;padding:2px 2px 8px;margin-bottom:2px;border-bottom:1px solid rgba(0,255,102,.18)}
+  .cap .btn{flex:1;min-height:46px;font-size:12px;border-color:var(--g);color:var(--gl);background:rgba(0,255,102,.08)}
+  #bRec .dot{width:11px;height:11px}
+  .cap .btn.rec{border-color:#ff3344;color:#ff6672;background:rgba(255,40,60,.12)}
+  #bSnap svg{width:17px;height:17px}
+  .top{order:-2}
 }
 
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 14px;
@@ -157,11 +167,13 @@ input[type=range]::-moz-range-thumb{width:6px;height:16px;border:0;border-radius
     <button class="btn" id="bFlip" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></svg>FLIP</button>
     <label class="grp den"><span class="lbl">DENSITY</span><input type="range" id="sDen" min="0" max="100" step="1"></label>
   </div>
+  <div class="grp cap">
+    <button class="btn" id="bRec" type="button"><i class="dot"></i><span id="recTxt">REC</span></button>
+    <button class="btn" id="bSnap" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>SNAP</button>
+  </div>
   <label class="grp"><span class="lbl">SPEED</span><input type="range" id="sSpd" min="0" max="100" step="1" value="50"></label>
   <div class="grp">
     <button class="btn" id="bSnd" type="button" hidden>SOUND</button>
-    <button class="btn" id="bRec" type="button">REC</button>
-    <button class="btn" id="bSnap" type="button">SNAP</button>
     <button class="btn" id="bGl" type="button">GLITCH</button>
     <button class="btn" id="bFull" type="button">FULL</button>
     <span id="stat"></span>
@@ -188,7 +200,7 @@ var $=function(id){return document.getElementById(id);};
 var canvas=$('gl'),vCam=$('vCam'),vFile=$('vFile'),fileIn=$('file');
 var startEl=$('start'),bar=$('bar'),toastEl=$('toast'),zoneWrap=$('zoneWrap'),zone=$('zone'),statEl=$('stat');
 var bCam=$('bCam'),bFile=$('bFile'),bSnd=$('bSnd'),bRec=$('bRec'),bSnap=$('bSnap'),bFull=$('bFull'),bFlip=$('bFlip');
-var sDen=$('sDen'),sSpd=$('sSpd');
+var recTxt=$('recTxt'),sDen=$('sDen'),sSpd=$('sSpd');
 
 /* ================= title typing ================= */
 (function(){
@@ -1297,13 +1309,13 @@ function finishRec(){
   var blob=new Blob(recChunks,{type:mime.split(';')[0]});
   if(recStream)recStream.getVideoTracks().forEach(function(t){t.stop();});
   rec=null;recStream=null;recChunks=[];recording=false;
-  bRec.classList.remove('rec');bRec.textContent='REC';
+  bRec.classList.remove('rec');recTxt.textContent='REC';
   needLayout=true;
   if(blob.size)save(blob,'matrix-'+stamp()+(/mp4/.test(mime)?'.mp4':'.webm'));
 }
 function recTick(){
   var s=((performance.now()-recT0)/1000)|0;
-  if(s!==recShown){recShown=s;bRec.textContent='■ '+((s/60)|0)+':'+('0'+(s%60)).slice(-2);}
+  if(s!==recShown){recShown=s;recTxt.textContent=((s/60)|0)+':'+('0'+(s%60)).slice(-2);}
 }
 bRec.addEventListener('click',function(){if(recording)stopRec();else startRec();});
 
