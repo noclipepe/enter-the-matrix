@@ -1103,20 +1103,25 @@ function countCams(){
     camCount=d.filter(function(x){return x.kind==='videoinput';}).length;syncFlip();
   }).catch(function(){});
 }
-function openCam(facing,onFail){
+function getCam(c){
+  var v={width:{ideal:1280},height:{ideal:720}};for(var k in c)v[k]=c[k];
+  return navigator.mediaDevices.getUserMedia({audio:false,video:v});
+}
+function useStream(stream,facing){
+  stopCam();
+  var t=stream.getVideoTracks()[0],st=t&&t.getSettings?t.getSettings():{};
+  camStream=stream;camFacing=st.facingMode==='environment'||st.facingMode==='user'?st.facingMode:facing;
+  vCam.srcObject=stream;vCam.muted=true;
+  var p=vCam.play();if(p&&p.catch)p.catch(function(){});
+  try{vFile.pause();}catch(e){}
+  if(src!=='cam')setSource('cam');else clearField();
+  countCams();syncFlip();
+}
+function openCam(facing){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('CAMERA UNAVAILABLE');return;}
   camBusy=true;
-  navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}}})
-  .then(function(stream){
-    stopCam();
-    camStream=stream;camFacing=facing;vCam.srcObject=stream;vCam.muted=true;
-    var p=vCam.play();if(p&&p.catch)p.catch(function(){});
-    try{vFile.pause();}catch(e){}
-    if(src!=='cam')setSource('cam');else clearField();
-    countCams();syncFlip();
-  }).catch(function(err){
-    if(onFail)onFail(err);
-    else toast(err&&(err.name==='NotAllowedError'||err.name==='SecurityError')?'CAMERA DENIED':'CAMERA UNAVAILABLE');
+  getCam({facingMode:facing}).then(function(s){useStream(s,facing);}).catch(function(err){
+    toast(err&&(err.name==='NotAllowedError'||err.name==='SecurityError')?'CAMERA DENIED':'CAMERA UNAVAILABLE');
   }).then(function(){camBusy=false;});
 }
 function startCamera(){
@@ -1124,8 +1129,22 @@ function startCamera(){
   openCam(camFacing);
 }
 function flipCamera(){
-  if(src!=='cam'||camBusy)return;
-  openCam(camFacing==='user'?'environment':'user',function(){toast('NO OTHER CAMERA');});
+  if(src!=='cam'||camBusy||!navigator.mediaDevices)return;
+  var prev=camFacing,want=prev==='user'?'environment':'user';
+  var t=camStream&&camStream.getVideoTracks()[0],prevId=t&&t.getSettings?t.getSettings().deviceId:null;
+  camBusy=true;stopCam();
+  getCam({facingMode:{exact:want}}).catch(function(){
+    return navigator.mediaDevices.enumerateDevices().then(function(d){
+      var cams=d.filter(function(x){return x.kind==='videoinput'&&x.deviceId&&x.deviceId!==prevId;});
+      var re=want==='environment'?/back|rear|environment|задн/i:/front|user|face|фронт/i;
+      var pick=cams.filter(function(x){return re.test(x.label);})[0]||cams[0];
+      if(!pick)throw new Error('none');
+      return getCam({deviceId:{exact:pick.deviceId}});
+    });
+  }).then(function(s){useStream(s,want);}).catch(function(){
+    toast('NO OTHER CAMERA');
+    return getCam({facingMode:prev}).then(function(s){useStream(s,prev);}).catch(function(){});
+  }).then(function(){camBusy=false;});
 }
 function startFile(f){
   if(!f)return;
