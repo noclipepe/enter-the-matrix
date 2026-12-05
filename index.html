@@ -42,6 +42,18 @@ video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:
 @keyframes blink{50%{opacity:0}}
 .pills{display:flex;gap:min(12vw,110px);opacity:0;transform:translateY(14px);transition:opacity 1s ease,transform 1s ease;pointer-events:none}
 .pills.ready{opacity:1;transform:none;pointer-events:auto}
+.priv{margin-top:38px;max-width:min(440px,calc(100vw - 40px));font-size:10px;letter-spacing:.22em;color:rgba(0,255,102,.6);
+  opacity:0;transition:opacity 1s ease .4s;pointer-events:none}
+.pills.ready~.priv{opacity:1;pointer-events:auto}
+.priv summary{list-style:none;cursor:pointer;text-align:center;padding:8px 12px;border:1px solid rgba(0,255,102,.22);
+  transition:color .25s ease,border-color .25s ease,text-shadow .25s ease;outline:none}
+.priv summary::-webkit-details-marker{display:none}
+.priv summary:hover,.priv summary:focus-visible,.priv[open] summary{color:var(--gl);border-color:var(--g);text-shadow:0 0 8px var(--g)}
+.priv summary svg{width:11px;height:11px;margin-right:8px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2}
+.priv ul{list-style:none;margin:0;padding:12px 14px;border:1px solid rgba(0,255,102,.22);border-top:0;background:rgba(0,0,0,.55);
+  letter-spacing:.03em;line-height:1.6;font-size:11px;color:rgba(0,255,102,.78)}
+.priv li::before{content:"> ";color:var(--g)}
+.priv a{color:var(--gl)}
 .pill{background:none;border:0;padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:22px;
   color:var(--gl);font:inherit;font-size:13px;letter-spacing:.3em;text-shadow:0 0 8px rgba(0,255,102,.7);
   transition:transform .35s ease,text-shadow .35s ease;outline:none}
@@ -155,6 +167,16 @@ input[type=range]::-moz-range-thumb{width:6px;height:16px;border:0;border-radius
     <button class="pill red" id="pCam" type="button"><i></i><span>CAMERA</span></button>
     <button class="pill blue" id="pFile" type="button"><i></i><span>VIDEO FILE</span></button>
   </div>
+  <details class="priv" id="priv">
+    <summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>PRIVATE · RUNS ON YOUR DEVICE</summary>
+    <ul>
+      <li>Camera and video never leave your device</li>
+      <li>No uploads, no accounts, no cookies, no tracking</li>
+      <li>REC and SNAP save straight to your device</li>
+      <li>Only the AI models are downloaded (jsDelivr, Google, Hugging Face) and cached in your browser</li>
+      <li><a href="https://github.com/noclipepe/enter-the-matrix" target="_blank" rel="noopener">Open source on GitHub</a></li>
+    </ul>
+  </details>
   <div class="foot">noclipepe.com</div>
 </div>
 
