@@ -139,6 +139,7 @@ input[type=range]::-moz-range-thumb{width:6px;height:16px;border:0;border-radius
   <div class="grp"><span class="lbl">SRC</span>
     <button class="btn" id="bCam" type="button">CAM</button>
     <button class="btn" id="bFile" type="button">VIDEO</button>
+    <button class="btn" id="bFlip" type="button" hidden>FLIP</button>
   </div>
   <label class="grp"><span class="lbl">DENSITY</span><input type="range" id="sDen" min="0" max="100" step="1"></label>
   <label class="grp"><span class="lbl">SPEED</span><input type="range" id="sSpd" min="0" max="100" step="1" value="50"></label>
@@ -171,7 +172,7 @@ var FACE_MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/bl
 var $=function(id){return document.getElementById(id);};
 var canvas=$('gl'),vCam=$('vCam'),vFile=$('vFile'),fileIn=$('file');
 var startEl=$('start'),bar=$('bar'),toastEl=$('toast'),zoneWrap=$('zoneWrap'),zone=$('zone'),statEl=$('stat');
-var bCam=$('bCam'),bFile=$('bFile'),bSnd=$('bSnd'),bRec=$('bRec'),bSnap=$('bSnap'),bFull=$('bFull');
+var bCam=$('bCam'),bFile=$('bFile'),bSnd=$('bSnd'),bRec=$('bRec'),bSnap=$('bSnap'),bFull=$('bFull'),bFlip=$('bFlip');
 var sDen=$('sDen'),sSpd=$('sSpd');
 
 /* ================= title typing ================= */
@@ -737,7 +738,7 @@ function analyze(){
   var dw=vw*s*mcw/GW,dh=vh*s*mch/GH,dx=(mcw-dw)/2,dy=(mch-dh)/2,d;
   try{
     mctx.setTransform(1,0,0,1,0,0);mctx.fillStyle='#000';mctx.fillRect(0,0,mcw,mch);
-    if(src==='cam')mctx.setTransform(-1,0,0,1,mcw,0);      /* selfie mirror */
+    if(src==='cam'&&camFacing==='user')mctx.setTransform(-1,0,0,1,mcw,0);      /* selfie mirror */
     mctx.drawImage(v,dx,dy,dw,dh);
     mctx.setTransform(1,0,0,1,0,0);
     mcReady=true;
@@ -915,7 +916,7 @@ function analyzeFace(v,dx,dy,dw,dh,useSeg){
   var w2=faceW*2,h2=faceH*2,FW=FL.cols,d;
   try{
     fctx.setTransform(1,0,0,1,0,0);fctx.fillStyle='#000';fctx.fillRect(0,0,w2,h2);
-    if(src==='cam')fctx.setTransform(-2,0,0,2,2*(cols-faceX),-2*faceY);
+    if(src==='cam'&&camFacing==='user')fctx.setTransform(-2,0,0,2,2*(cols-faceX),-2*faceY);
     else fctx.setTransform(2,0,0,2,-2*faceX,-2*faceY);
     fctx.drawImage(v,dx/mcw*cols,dy/mch*rows,dw/mcw*cols,dh/mch*rows);
     fctx.setTransform(1,0,0,1,0,0);
@@ -1083,7 +1084,7 @@ canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercan
 /* ================= sources ================= */
 var camStream=null,fileUrl=null;
 function setSource(kind){
-  src=kind;clearField();
+  src=kind;clearField();if(typeof syncFlip==='function')syncFlip();
   bCam.classList.toggle('on',kind==='cam');bFile.classList.toggle('on',kind==='file');
   bSnd.hidden=kind!=='file';
   srcT0=performance.now();glitchOn=false;segLow=false;segCnt=0;faceLow=false;faceSeen=0;
@@ -1094,20 +1095,37 @@ function stopCam(){
   if(camStream){camStream.getTracks().forEach(function(t){t.stop();});camStream=null;}
   vCam.srcObject=null;
 }
-var camBusy=false;
-function startCamera(){
-  if(src==='cam'||camBusy)return;
+var camBusy=false,camFacing='user',camCount=0;
+function syncFlip(){bFlip.hidden=!(src==='cam'&&camCount>1);}
+function countCams(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+  navigator.mediaDevices.enumerateDevices().then(function(d){
+    camCount=d.filter(function(x){return x.kind==='videoinput';}).length;syncFlip();
+  }).catch(function(){});
+}
+function openCam(facing,onFail){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('CAMERA UNAVAILABLE');return;}
   camBusy=true;
-  navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}})
+  navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}}})
   .then(function(stream){
-    camStream=stream;vCam.srcObject=stream;vCam.muted=true;
+    stopCam();
+    camStream=stream;camFacing=facing;vCam.srcObject=stream;vCam.muted=true;
     var p=vCam.play();if(p&&p.catch)p.catch(function(){});
     try{vFile.pause();}catch(e){}
-    setSource('cam');
+    if(src!=='cam')setSource('cam');else clearField();
+    countCams();syncFlip();
   }).catch(function(err){
-    toast(err&&(err.name==='NotAllowedError'||err.name==='SecurityError')?'CAMERA DENIED':'CAMERA UNAVAILABLE');
+    if(onFail)onFail(err);
+    else toast(err&&(err.name==='NotAllowedError'||err.name==='SecurityError')?'CAMERA DENIED':'CAMERA UNAVAILABLE');
   }).then(function(){camBusy=false;});
+}
+function startCamera(){
+  if(src==='cam'||camBusy)return;
+  openCam(camFacing);
+}
+function flipCamera(){
+  if(src!=='cam'||camBusy)return;
+  openCam(camFacing==='user'?'environment':'user',function(){toast('NO OTHER CAMERA');});
 }
 function startFile(f){
   if(!f)return;
@@ -1140,6 +1158,7 @@ zoneWrap.addEventListener('click',closeZone);
 $('pFile').addEventListener('click',openZone);
 bCam.addEventListener('click',function(){closeZone();startCamera();});
 bFile.addEventListener('click',openZone);
+bFlip.addEventListener('click',flipCamera);
 $('bGl').addEventListener('click',function(){triggerGlitch(false);});
 fileIn.addEventListener('change',function(){var f=fileIn.files&&fileIn.files[0];fileIn.value='';startFile(f);});
 bSnd.addEventListener('click',function(){
